@@ -90,7 +90,8 @@ data class ChatUiState(
     val isCancelling: Boolean = false,
     val pendingQuestion: PendingQuestion? = null,
     val summaries: List<Summary> = emptyList(),
-    val sessionId: String? = null
+    val sessionId: String? = null,
+    val scrollToLastPair: Boolean = false
 )
 
 class ChatViewModel(
@@ -231,9 +232,14 @@ class ChatViewModel(
                 isStreaming = false,
                 urlFetchInProgress = false,
                 summaries = emptyList(),
-                sessionId = null
+                sessionId = null,
+                scrollToLastPair = false
             )
         }
+    }
+
+    fun onScrolledToLastPair() {
+        _uiState.update { it.copy(scrollToLastPair = false) }
     }
 
     private fun toSessionMessages(state: ChatUiState): List<SessionMessage> =
@@ -417,6 +423,7 @@ class ChatViewModel(
                 urlFetchInProgress = false,
                 pendingQuestion = null,
                 summaries = linkedSummaries,
+                scrollToLastPair = true,
                 sessionId = session.id
             )
         }

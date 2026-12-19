@@ -86,6 +86,15 @@ fun ChatScreen(
 
     val scope = rememberCoroutineScope()
 
+    LaunchedEffect(state.scrollToLastPair, state.messages) {
+        if (!state.scrollToLastPair) return@LaunchedEffect
+        val lastUserIndex = state.messages.indexOfLast { it.role == Role.USER }
+        if (lastUserIndex >= 0) {
+            listState.scrollToItem(lastUserIndex + 1)
+        }
+        vm.onScrolledToLastPair()
+    }
+
     val haptics = LocalHapticFeedback.current
     var pendingDeleteTurnId by rememberSaveable { mutableStateOf<String?>(null) }
     val canDeleteMessages = !state.isLoading && !state.isStreaming &&
