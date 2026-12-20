@@ -83,7 +83,8 @@ internal fun dataUriToBlob(dataUri: String): Blob? {
 class OpenAICompatibleModel(
     private val client: LlmClient,
     override val name: String,
-    private val reasoningEffort: ReasoningEffort? = null
+    private val reasoningEffort: ReasoningEffort? = null,
+    private val generationConfig: LlmGenerationConfig = LlmGenerationConfig()
 ) : Model {
     private val gson = Gson()
 
@@ -100,11 +101,12 @@ class OpenAICompatibleModel(
             }
 
         val config = LlmGenerationConfig(
-            temperature = request.config.temperature,
-            topP = request.config.topP,
-            topK = request.config.topK,
-            maxTokens = request.config.maxOutputTokens,
-            reasoningEffort = reasoningEffort
+            temperature = request.config.temperature ?: generationConfig.temperature,
+            topP = request.config.topP ?: generationConfig.topP,
+            topK = request.config.topK ?: generationConfig.topK,
+            maxTokens = request.config.maxOutputTokens ?: generationConfig.maxTokens,
+            reasoningEffort = reasoningEffort ?: generationConfig.reasoningEffort,
+            applyResponseLimitMultiplier = generationConfig.applyResponseLimitMultiplier
         )
 
         val text = StringBuilder()

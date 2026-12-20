@@ -5,9 +5,9 @@ Chat sessions are persisted locally so you can leave a conversation and resume i
 ## Overview
 
 - **Single active chat**: the app shows one active conversation at a time, backed by a `SavedSession` persisted in a Jetpack DataStore (`"sessions"`).
-- **Auto-save on every finished turn**: the current chat is saved automatically after each completed (or failed) response, so nothing is lost if the app is closed mid-conversation.
+- **Pre-turn and post-turn auto-save**: the accepted user message (with its image reference) is saved before the network turn starts, and the session is saved again after each completed, failed, or explicitly cancelled response, so nothing is lost if the app is closed mid-conversation.
 - **Auto-save on navigate**: the current chat is also saved to the History list when you start a new chat or resume a saved one (safety net).
-- **No unsaved prompt**: a chat is only saved once it contains at least one user message; empty chats are discarded.
+- **Empty chats**: a brand-new chat is only saved once it contains at least one user message; new empty chats are discarded. Exception: an existing session can be saved as an empty shell after removing its last exchange — it is hidden from History and cleaned up later (see [Removing Exchanges & Empty Sessions](#removing-exchanges--empty-sessions)).
 - **Title**: derived from the first user message, truncated to 50 characters (`Untitled` when blank).
 - **Resume on launch**: the most recent session is reopened automatically when the app starts; tap **New Chat** to start fresh.
 
@@ -48,8 +48,9 @@ sequenceDiagram
 
     User->>ChatScreen: Send a message
     ChatScreen->>ViewModel: sendMessage()
+    ViewModel->>ViewModel: saveCurrentSession() (save accepted user message before network)
     ViewModel->>ViewModel: stream response
-    ViewModel->>ViewModel: saveCurrentSession() (auto-save on turn end)
+    ViewModel->>ViewModel: saveCurrentSession() (auto-save on completion/failure/cancellation)
 
     User->>ChatScreen: New Chat / resume a saved session
     ChatScreen->>ViewModel: startNewChat() / resumeSession(session)
@@ -59,14 +60,14 @@ sequenceDiagram
         ViewModel->>ViewModel: clearChat()
     else Resume
         ViewModel->>ViewModel: conversationEngine.restore(history, summaries)
-        ViewModel->>ViewModel: restore UI messages
+        ViewModel->>ViewModel: restore UI messages (hydrated images, turnEvents/legacy flags)
     end
     ViewModel->>ChatScreen: Fresh / restored UI
 ```
 
-- `sendMessage()` persists the session after each finished turn (both success and failure), so the active chat survives app closure.
+- `sendMessage()` persists the accepted user message before starting the network turn, then saves again after each finished turn (success, failure, or cancellation), so the active chat survives app closure.
 - `startNewChat()` clears the text, engine history, summaries, and pending attachments; the outgoing chat is already saved.
-- `resumeSession(session)` saves the current chat first, then restores the engine history and summaries for the chosen session and repopulates the UI.
+- `resumeSession(session)` saves the current chat first, then restores the engine history and summaries for the chosen session and repopulates the UI (including `turnEvents` timelines or reconstructed legacy flags).
 - Both save the outgoing chat before changing state, so nothing is lost when navigating between conversations.
 
 ### Cancelling In-Flight Processing
@@ -144,7 +145,7 @@ Behavioral notes:
 
 Image attachments are **not** stored inline in the DataStore JSON: `SessionImageStore` (Android) writes each image's JPEG bytes to `filesDir/session_images/<sessionId>/<name>.jpg` and stores only the filename in `SessionMessage.imageRef` (`imageBase64` stays `null` on disk). New images use a **content-hash filename** (first 32 hex chars of the SHA-256 of the bytes), so saving the same turn repeatedly reuses the same file instead of leaking a new one, and written bytes go through a temp file that is renamed into place. The accepted user message (with its image) is persisted **before** the network turn starts, so process death during a long response keeps both the prompt and the photo; the session is saved again on completion, failure, and explicit cancellation.
 
-On resume, `prepareForResume` keeps `imageRef` for every message and only loads Base64 for the trailing exchanges (`maxQaPairs * 2 + 2` messages) that feed recent-pair context back to the model; older images stay on disk and render lazily through Coil via `fileFor(sessionId, ref)`. Deleting a session, the 30-day auto-purge, or a cap eviction also deletes the session's image directory, and startup reconciliation removes `session_images/` directories whose session is gone (skipped entirely if the session list cannot be parsed). Abandoned `buddy_camera_*.jpg` captures in the cache are swept at startup. Legacy sessions saved with inline Base64 keep working: messages without an `imageRef` are left untouched and the next save migrates them to files. File attachments keep their name and extracted text (the raw `Uri` is not persisted).
+On resume, `prepareForResume` keeps `imageRef` for every message and only loads Base64 for the trailing exchanges (`maxQaPairs * 2 + 2` messages) that feed recent-pair context back to the model; older images stay on disk and render lazily through Coil via `fileFor(sessionId, ref)`. Deleting a session, the 30-day auto-purge, or a cap eviction also deletes the session's image directory, and startup reconciliation removes `session_images/` directories whose session is gone (skipped entirely if the session list cannot be parsed). Abandoned `buddy_camera_*.jpg` captures in the cache older than 24 hours are swept at startup. Legacy sessions saved with inline Base64 keep working: messages without an `imageRef` are left untouched and the next save migrates them to files. File attachments keep their name and extracted text (the raw `Uri` is not persisted).
 
 ## Related Files
 

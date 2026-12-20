@@ -15,7 +15,9 @@ data class LlmGenerationConfig(
     val topP: Float? = null,
     val topK: Int? = null,
     val maxTokens: Int? = null,
-    val reasoningEffort: ReasoningEffort? = null
+    val reasoningEffort: ReasoningEffort? = null,
+    val systemMessage: String? = null,
+    val applyResponseLimitMultiplier: Boolean = true
 )
 
 data class LlmToolCall(

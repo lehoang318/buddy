@@ -19,6 +19,7 @@ class SummarizerAgentTest {
 
     private class JsonClient(private val json: String) : LlmClient {
         var directSummaryCalls = 0
+        var lastConfig: LlmGenerationConfig? = null
 
         override fun streamCompletion(messages: List<LlmMessage>, model: String, config: LlmGenerationConfig): Flow<String> =
             flow { emit(json) }
@@ -29,6 +30,7 @@ class SummarizerAgentTest {
             config: LlmGenerationConfig,
             tools: List<LlmTool>?
         ): Flow<LlmStreamEvent> = flow {
+            lastConfig = config
             emit(LlmStreamEvent.TextDelta(json))
             emit(LlmStreamEvent.Finished("stop"))
         }
@@ -58,5 +60,17 @@ class SummarizerAgentTest {
         assertEquals(1, summary.points.size)
         assertEquals("Agent fact", summary.points.single().text)
         assertFalse("Should not fall back to the direct client call", client.directSummaryCalls > 0)
+    }
+
+    @Test
+    fun passesSummaryBudgetToAgent() = runBlocking {
+        val client = JsonClient("""{"points":[{"text":"Agent fact","key":false}],"tags":[]}""")
+
+        SummarizerAgent(client).summarize("q", "a", imageBase64 = null)
+
+        val config = client.lastConfig
+        assertEquals(0.2f, config?.temperature)
+        assertEquals(512, config?.maxTokens)
+        assertEquals(false, config?.applyResponseLimitMultiplier)
     }
 }

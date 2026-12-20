@@ -32,6 +32,14 @@ class OpenAIClientRequestTest {
     }
 
     @Test
+    fun `max tokens skips multiplier when disabled`() {
+        assertEquals(
+            512,
+            body(LlmGenerationConfig(maxTokens = 512, applyResponseLimitMultiplier = false)).get("max_tokens").asInt
+        )
+    }
+
+    @Test
     fun `explicit zero temperature is preserved`() {
         assertEquals(0.0, body(LlmGenerationConfig(temperature = 0f)).get("temperature").asDouble, 0.0)
     }

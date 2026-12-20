@@ -4,6 +4,7 @@ import com.example.buddy.config.AppConfigProvider
 import com.example.buddy.data.SessionTags
 import com.example.buddy.data.Summary
 import com.example.buddy.llm.LlmClient
+import com.example.buddy.llm.LlmGenerationConfig
 import com.google.adk.kt.agents.Instruction
 import com.google.adk.kt.agents.LlmAgent
 import com.google.adk.kt.runners.InMemoryRunner
@@ -76,9 +77,18 @@ class SummarizerAgent(private val client: LlmClient) {
     }
 
     private suspend fun runAgent(systemInstruction: String, userMessage: String): String? {
+        val summariesConfig = AppConfigProvider.current.summaries
         val agent = LlmAgent(
             name = "summarizer",
-            model = OpenAICompatibleModel(client, client.activeModel),
+            model = OpenAICompatibleModel(
+                client = client,
+                name = client.activeModel,
+                generationConfig = LlmGenerationConfig(
+                    temperature = summariesConfig.temperature,
+                    maxTokens = summariesConfig.maxTokens,
+                    applyResponseLimitMultiplier = false
+                )
+            ),
             instruction = Instruction(systemInstruction)
         )
         val runner = InMemoryRunner(agent, appName = "buddy-summarizer")

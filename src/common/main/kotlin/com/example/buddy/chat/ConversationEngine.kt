@@ -190,7 +190,8 @@ class ConversationEngine(
             searchResults = searchOutcome?.rawResults.orEmpty(),
             fetchedUrls = fetchedUrls,
             searchAnswer = searchOutcome?.answer,
-            outputLimit = config.maxTokens
+            outputLimit = config.maxTokens,
+            systemMessage = config.systemMessage
         )
         val response = StringBuilder()
         try {
@@ -245,7 +246,8 @@ class ConversationEngine(
             webSearchEnabled = webSearchEnabled,
             questionBridge = questionBridge,
             reasoningEffort = effort,
-            searchRoundCap = searchRoundCap
+            searchRoundCap = searchRoundCap,
+            generationConfig = generationConfig
         )
         val agentUserText = buildString {
             userMessage.attachment?.let { append("[File: ${it.name}]\n${it.text}\n\n") }
@@ -337,6 +339,10 @@ class ConversationEngine(
                 assistantText,
                 userMessage.imageBase64
             ).copy(turnIds = listOfNotNull(turnId.takeIf { it.isNotBlank() }))
+            if (summary.points.isEmpty()) {
+                Log.warning("Chat", "Skipping empty summary")
+                return
+            }
             val updated = _summaries.value + summary
             _summaries.value = if (updated.size > AppConfigProvider.current.summaries.maxSummaries) {
                 val count = AppConfigProvider.current.summaries.maxSummaries / 2
@@ -405,7 +411,7 @@ class ConversationEngine(
 
     private fun toolCallQueries(args: Map<String, Any?>): List<String> =
         (args["queries"] as? List<*>)?.filterIsInstance<String>().orEmpty()
-            .map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+            .map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }.take(3)
 
     private fun toolCallOptions(args: Map<String, Any?>): List<String> =
         (args["options"] as? List<*>)?.filterIsInstance<String>().orEmpty()
@@ -419,18 +425,20 @@ object MessageBuilder {
         searchResults: List<SearchResult> = emptyList(),
         fetchedUrls: List<FetchedUrl> = emptyList(),
         searchAnswer: String? = null,
-        outputLimit: Int? = null
+        outputLimit: Int? = null,
+        systemMessage: String? = null
     ): List<LlmMessage> {
         val llmConfig = AppConfigProvider.current.llm
         val summariesConfig = AppConfigProvider.current.summaries
         val searchConfig = AppConfigProvider.current.search
         val maxChars = llmConfig.maxRequestChars
         val resolvedLimit = outputLimit ?: llmConfig.maxTokens
+        val resolvedSystemMessage = systemMessage?.takeIf { it.isNotBlank() } ?: llmConfig.defaultSystemMessage
 
         val currentDate = java.time.LocalDate.now()
             .format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", java.util.Locale.US))
 
-        val instructionsPart = "## Instructions\n${llmConfig.defaultSystemMessage}\n\nCurrent date: $currentDate"
+        val instructionsPart = "## Instructions\n$resolvedSystemMessage\n\nCurrent date: $currentDate"
         val outputLimitPart = "## Output Limit\nYour response may not exceed $resolvedLimit tokens."
 
         val currentUser = history.lastOrNull()?.takeIf { it.role == Role.USER }

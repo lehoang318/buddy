@@ -13,6 +13,7 @@
 - [5. First Time Startup](#5-first-time-startup)
 - [6. Chat History & Sessions](#6-chat-history--sessions)
 - [7. Working with the Conversation Area](#7-working-with-the-conversation-area)
+- [8. Agentic Mode, Reasoning, Thoughts & Clarifying Questions](#8-agentic-mode-reasoning-thoughts--clarifying-questions)
 
 ---
 
@@ -71,7 +72,13 @@ AI parameters are configured in the **Parameters** screen (accessible from the B
 
 2. Use the info icon (i) for tooltips explaining each parameter
 
-3. Parameters are saved automatically when you tap back
+3. In the **System Message** field, customize the instructions sent to the assistant in both legacy and agentic modes (saved when you leave the field or tap back)
+
+4. Toggle **Agentic mode** to let the model choose tools (`web_search`, `fetch_url`, `ask_user`); this switch saves immediately
+
+5. Tap the reset (refresh) icon in the top bar to restore Temperature, Top-p, and Top-k to defaults
+
+6. Parameters are saved automatically when you tap back
 
 ![AI parameters screenshot placeholder]
 
@@ -324,7 +331,7 @@ Switch between different web search services to find current information.
 
 #### Step 5: Test Web Search
 1. Go back to the chat screen
-2. Enable web search (web search toggle in the add dialog)
+2. Enable web search with the globe icon in the bottom input bar (next to `+`)
 3. Ask a current events question to test the new provider
 4. Verify you're getting up-to-date information
 
@@ -377,20 +384,18 @@ Toggle web search on or off to control whether Buddy searches the internet for a
 
 ### Steps
 
-#### Method 1: Using the Add Dialog (Quick Switch)
+#### Method 1: Using the Globe Icon (Quick Switch)
 
-1. **Open the Add Dialog**
-   - Tap the `+` button at the bottom-left of the input bar
+1. **Find the Toggle**
+   - Look for the globe icon button in the bottom input bar next to the `+` button
 
 2. **Toggle Web Search**
-   - Tap the "Web search" row or its switch
-   - **On**: Switch is enabled and the globe icon is highlighted
-   - **Off**: Switch is disabled and the globe icon is gray
+   - Tap the globe icon
+   - **On**: The globe icon is highlighted
+   - **Off**: The globe icon is gray
+   - With no web search provider configured, the button is disabled
 
-3. **Close the Dialog**
-   - Tap outside the dialog to dismiss it
-
-4. **Test the Setting**
+3. **Test the Setting**
    - Ask a question that benefits from web search
    - If enabled, Buddy will search the web for current information
    - If disabled, Buddy will use only its existing knowledge
@@ -407,8 +412,8 @@ Toggle web search on or off to control whether Buddy searches the internet for a
    - Enter API key if required
    - This sets up web search capability
 
-3. **Enable/Disable via the Add Dialog**
-   - Use the add dialog toggle for temporary changes
+3. **Enable/Disable with the Globe Icon**
+   - Use the globe icon in the input bar for temporary changes
    - Providers provide the underlying capability
 
 ### Understanding Web Search Behavior
@@ -430,7 +435,8 @@ Toggle web search on or off to control whether Buddy searches the internet for a
 #### Web Search Costs
 - **API Usage**: Each web search uses your web search API quota
 - **Per Request**: Typically charged per search or per result
-- **Multi-part questions**: Comparisons or multi-topic messages can trigger up to 3 search API calls at once instead of 1
+- **Legacy (non-agentic) mode**: Comparisons or multi-topic messages can trigger up to 3 parallel search API calls at once instead of 1
+- **Agentic mode (default)**: Each `web_search` round can issue up to 3 provider queries, and the model may run up to 2 rounds per turn (up to 5 rounds in Deep research) — one message can consume multiple search API calls
 - **Monthly Limits**: Some providers have monthly usage limits
 
 #### When to Disable Web Search
@@ -470,10 +476,10 @@ When you first open Buddy, you'll see:
 #### Initial Limitations
 When no providers are configured:
 
-1. **Offline Mode**: Buddy can still chat but with limited capabilities
-2. **No Model Selection**: Default to basic functionality
+1. **Offline Mode**: The input field and send/attachment controls are disabled until you configure an LLM provider
+2. **No Model Selection**: No model is available to chat with
 3. **Web Search Disabled**: Cannot perform web searches
-4. **File Attachments**: May have limited support
+4. **File Attachments**: Attachment controls are disabled while offline; History is still available for viewing saved chats
 
 #### What You'll See
 - "Buddy is offline" indicator in the top bar
@@ -537,7 +543,7 @@ When no providers are configured:
 
 ##### App Crashes or Freezes
 - **Restart App**: Close and reopen Buddy
-- **Check Permissions**: Ensure all required permissions are granted
+- **Check Connection and Settings**: Verify internet access, API key, and provider configuration
 - **Update App**: Make sure you have the latest version
 - **Device Compatibility**: Verify your device meets requirements
 
@@ -674,7 +680,7 @@ Buddy renders assistant answers as stacked segment bubbles — prose and fenced 
   - HTML blocks open in your system browser (JS and network work; the page runs from an opaque origin)
 
 ### Message Tools
-- Every message has a copy icon next to its timestamp
+- Every message with text content has a copy icon next to its timestamp
 - When the conversation overflows the screen, previous/next arrows appear in the input bar to jump between your messages (long-press for very first/last)
 
 ### Removing an Exchange
@@ -688,6 +694,54 @@ Notes:
 - Removal is disabled while a response is streaming, an image is processing, or a clarifying question is waiting for your answer
 - If you remove every exchange, the chat becomes empty: it disappears from History, but if you send another message right away the same chat continues under its original title
 - An empty chat is deleted (with its image files) when you leave the app, start a new chat, or resume another session — so only intentional removals are kept
+
+</details>
+
+## 8. Agentic Mode, Reasoning, Thoughts & Clarifying Questions
+
+<details>
+  <summary>8. Agentic Mode, Reasoning, Thoughts &amp; Clarifying Questions</summary>
+
+### Agentic Mode
+
+Agentic mode lets the model choose its own tools during a turn. It is **enabled by default**.
+
+- **Toggle on Android**: tap the Buddy logo → **Agentic mode** (a checkmark indicates it is on), or use the **Agentic mode** switch on the **Parameters** screen. The switch persists across launches.
+- **Tools**: `web_search` (current information), `fetch_url` (read a URL), and `ask_user` (clarifying questions).
+- **Legacy mode**: when agentic mode is off, web search uses a separate prompt-plan query generation call before the main response; tools, thoughts, and clarifying questions are unavailable.
+- **CLI**: use `/agent` to toggle agentic mode (the CLI starts with the default from `agentic.xml`).
+
+### Reasoning Levels
+
+The reasoning button sits at the right of the input bar next to Send and cycles through levels when tapped:
+
+| Level | Icon | Notes |
+|---|---|---|
+| Low | `Counter0` | Dimmed; least reasoning effort |
+| High | `Counter1` | Highlighted; standard reasoning effort |
+| Deep research | `AllInclusive` | Only selectable when **web search and agentic mode are both on**; allows up to 5 web-search rounds per turn instead of 2 |
+
+- Toggling web search or agentic mode off demotes Deep research back to High.
+- A short toast announces when Deep research is selected.
+- Providers send the same wire parameters for High and Deep research; only the agentic search-round cap differs. Non-reasoning models ignore the parameter.
+- **CLI**: use `/reasoning` to cycle Low → High → Deep research (when available) → Low.
+
+### Thoughts
+
+In agentic mode, the model's reasoning appears in a collapsible **Thoughts** card on the assistant bubble:
+
+- While streaming, thoughts render as raw text with a preview gradient; once reasoning stops, they render as Markdown.
+- Thoughts are captured from provider reasoning deltas and inline `<think>...</think>` blocks; pre-tool prose is moved into the card.
+- The card has a copy button and word count, and is saved with the chat session. Non-reasoning models produce no thoughts card.
+
+### Clarifying Questions
+
+When a request has multiple plausible readings, the model can call `ask_user` during an agentic turn:
+
+- The question appears as a standalone assistant bubble with up to 4 suggested-answer pills, one per line, plus a **Skip** row.
+- Tap a suggestion, or type an answer in the input bar while the question is pending; the answer appears as a normal user bubble.
+- Skipping tells the model no answer was provided (shown as `(skipped)`).
+- The model resumes in the same turn after receiving the answer. Multiple questions can appear in one turn, and the **Skip** pill row disappears once answered.
 
 </details>
 

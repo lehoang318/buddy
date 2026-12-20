@@ -114,4 +114,19 @@ class MessageBuilderCapTest {
         assertTrue(build(500, outputLimit = 42).first().content.contains("may not exceed 42 tokens"))
         assertTrue(build(500).first().content.contains("may not exceed 100 tokens"))
     }
+
+    @Test
+    fun `system message overrides default when provided`() = withConfig(500) {
+        val custom = MessageBuilder.build(
+            history = history(),
+            systemMessage = "Custom instructions"
+        )
+        val blank = MessageBuilder.build(
+            history = history(),
+            systemMessage = "   "
+        )
+
+        assertTrue(custom.first().content.contains("## Instructions\nCustom instructions"))
+        assertTrue(blank.first().content.contains("## Instructions\nSystem"))
+    }
 }

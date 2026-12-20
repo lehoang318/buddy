@@ -96,6 +96,60 @@ class ConversationEngineTest {
     }
 
     @Test
+    fun `agentic turn honors generation settings and clamps planned queries`() = runBlocking {
+        val client = AgenticClient(
+            listOf(
+                listOf(
+                    LlmStreamEvent.ToolCalls(
+                        listOf(
+                            LlmToolCall(
+                                id = "c1",
+                                name = "web_search",
+                                arguments = """{"queries":["one","two","three","four"],"recency":"any"}"""
+                            )
+                        )
+                    ),
+                    LlmStreamEvent.Finished("tool_calls")
+                ),
+                listOf(LlmStreamEvent.TextDelta("Done"), LlmStreamEvent.Finished("stop"))
+            )
+        )
+        val engine = ConversationEngine(client = client, webSearch = FakeWebSearch())
+        engine.agenticMode = true
+
+        val events = engine.send(
+            "search buddy",
+            generationConfig = LlmGenerationConfig(
+                temperature = 0.35f,
+                maxTokens = 200,
+                systemMessage = "Agentic custom system"
+            ),
+            correlationId = "offline-test"
+        ).toList()
+
+        assertEquals(listOf("one", "two", "three"), events.filterIsInstance<ConversationEvent.SearchQueriesPlanned>().single().queries)
+        val config = client.configs.first()
+        assertEquals(0.35f, config.temperature)
+        assertEquals(200, config.maxTokens)
+        val system = client.messagesByCall.first().first { it.role == Role.SYSTEM }.content
+        assertTrue(system.contains("Agentic custom system"))
+        assertTrue(system.contains("may not exceed 200 tokens"))
+    }
+
+    @Test
+    fun `failed empty summary is not appended`() = runBlocking {
+        val client = AgenticClient(
+            emptyList(),
+            summaryPoints = emptyList()
+        )
+        val engine = ConversationEngine(client = client)
+        val events = engine.send("hello", correlationId = "offline-test").toList()
+
+        assertTrue(events.last() is ConversationEvent.Completed)
+        assertTrue(engine.summaries.value.isEmpty())
+    }
+
+    @Test
     fun `agentic turn fails instead of completing empty after step exhaustion`() = runBlocking {
         val searchCall = LlmStreamEvent.ToolCalls(
             listOf(LlmToolCall(id = "c1", name = "web_search", arguments = """{"queries":["buddy"]}"""))
@@ -153,8 +207,13 @@ class ConversationEngineTest {
         override fun toggleReasoning(current: ReasoningEffort?, webSearchEnabled: Boolean, agenticMode: Boolean): ReasoningEffort = ReasoningEffort.HIGH
     }
 
-    private class AgenticClient(private val scripts: List<List<LlmStreamEvent>>) : LlmClient {
+    private class AgenticClient(
+        private val scripts: List<List<LlmStreamEvent>>,
+        private val summaryPoints: List<SummaryPoint>? = null
+    ) : LlmClient {
         private var calls = 0
+        val configs = mutableListOf<LlmGenerationConfig>()
+        val messagesByCall = mutableListOf<List<LlmMessage>>()
 
         override fun streamCompletion(messages: List<LlmMessage>, model: String, config: LlmGenerationConfig): Flow<String> =
             flowOf("unused")
@@ -165,6 +224,8 @@ class ConversationEngineTest {
             config: LlmGenerationConfig,
             tools: List<LlmTool>?
         ): Flow<LlmStreamEvent> = flow {
+            configs += config
+            messagesByCall += messages
             scripts.getOrElse(calls) { emptyList() }.forEach { emit(it) }
             calls++
         }
@@ -177,7 +238,7 @@ class ConversationEngineTest {
             RawSearchResponse(null, null)
 
         override suspend fun generateSummary(userQuestion: String, assistantResponse: String, model: String?, imageBase64: String?): Summary =
-            Summary(userQuestion, listOf(SummaryPoint(assistantResponse)))
+            Summary(userQuestion, summaryPoints ?: listOf(SummaryPoint(assistantResponse)))
 
         override suspend fun compressSummaries(summariesToCompress: List<Summary>, model: String?): Summary =
             Summary("Compressed", listOf(SummaryPoint(summariesToCompress.joinToString { it.question })))

@@ -29,6 +29,7 @@ class AgentTurnTest {
         var calls = 0
         val toolsByCall = mutableListOf<List<LlmTool>?>()
         val messagesByCall = mutableListOf<List<LlmMessage>>()
+        val configByCall = mutableListOf<LlmGenerationConfig>()
 
         override fun streamCompletion(messages: List<LlmMessage>, model: String, config: LlmGenerationConfig): Flow<String> =
             flow { emit("unused") }
@@ -41,6 +42,7 @@ class AgentTurnTest {
         ): Flow<LlmStreamEvent> = flow {
             toolsByCall += tools
             messagesByCall += messages
+            configByCall += config
             val script = scripts.getOrElse(calls) { emptyList() }
             calls++
             script.forEach { emit(it) }
@@ -524,6 +526,82 @@ class AgentTurnTest {
         assertEquals(listOf("The answer"), events.filterIsInstance<AgentTurnEvent.Text>().map { it.text })
         assertTrue(events.filterIsInstance<AgentTurnEvent.AnswerReset>().isEmpty())
         assertEquals("The answer", (events.last() as AgentTurnEvent.Completed).fullText)
+    }
+
+    @Test
+    fun appliesGenerationSettingsAndSystemMessage() = runBlocking {
+        val client = ScriptedClient(
+            listOf(listOf(LlmStreamEvent.TextDelta("Hi"), LlmStreamEvent.Finished("stop")))
+        )
+
+        AgentTurn(
+            client = client,
+            webSearch = null,
+            urlFetcher = null,
+            webSearchEnabled = false,
+            generationConfig = LlmGenerationConfig(
+                temperature = 0.4f,
+                topP = 0.8f,
+                topK = 40,
+                maxTokens = 321,
+                systemMessage = "Custom system message"
+            )
+        ).run(
+            userMessage = "hello",
+            imageBase64 = null,
+            history = listOf(ConversationMessage(Role.USER, "hello")),
+            summaries = emptyList()
+        ).collect { }
+
+        val config = client.configByCall.single()
+        assertEquals(0.4f, config.temperature)
+        assertEquals(0.8f, config.topP)
+        assertEquals(40, config.topK)
+        assertEquals(321, config.maxTokens)
+        val instruction = client.messagesByCall.single().first { it.role == Role.SYSTEM }.content
+        assertTrue(instruction.contains("Custom system message"))
+        assertTrue(instruction.contains("may not exceed 321 tokens"))
+    }
+
+    @Test
+    fun clampsToolCallQueriesToThree() = runBlocking {
+        val searched = mutableListOf<String>()
+        val search = object : WebSearch {
+            override suspend fun search(query: String, recency: SearchRecency): SearchResponse {
+                searched += query
+                return SearchResponse(results = listOf(SearchResult(title = query, url = "https://example.com/$query", content = "content for $query")))
+            }
+            override fun isAvailable(): Boolean = true
+        }
+        val client = ScriptedClient(
+            listOf(
+                listOf(
+                    LlmStreamEvent.ToolCalls(
+                        listOf(
+                            LlmToolCall(
+                                id = "c1",
+                                name = "web_search",
+                                arguments = "{\"queries\":[\"one\",\"two\",\"three\",\"four\"]}"
+                            )
+                        )
+                    ),
+                    LlmStreamEvent.Finished("tool_calls")
+                ),
+                listOf(LlmStreamEvent.TextDelta("Done"), LlmStreamEvent.Finished("stop"))
+            )
+        )
+
+        val events = mutableListOf<AgentTurnEvent>()
+        AgentTurn(client, search, urlFetcher = null, webSearchEnabled = true).run(
+            userMessage = "hello",
+            imageBase64 = null,
+            history = listOf(ConversationMessage(Role.USER, "hello")),
+            summaries = emptyList()
+        ).collect { events += it }
+
+        assertEquals(listOf("one", "two", "three"), searched)
+        val finished = events.filterIsInstance<AgentTurnEvent.ToolCallFinished>().single()
+        assertEquals(listOf("one", "two", "three"), finished.result["queries"])
     }
 
     @Test

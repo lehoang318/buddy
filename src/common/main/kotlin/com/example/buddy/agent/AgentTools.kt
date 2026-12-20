@@ -50,7 +50,12 @@ class WebSearchTool(
     )
 
     override suspend fun execute(context: ToolContext, args: Map<String, Any?>): Any {
-        val queries = (args["queries"] as? List<*>)?.mapNotNull { it as? String }?.filter { it.isNotBlank() }.orEmpty()
+        val queries = (args["queries"] as? List<*>)?.mapNotNull { it as? String }
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            ?.distinctBy { it.lowercase() }
+            ?.take(3)
+            .orEmpty()
         if (queries.isEmpty()) return mapOf("error" to "No queries provided")
         if (isCapReached) {
             return mapOf(

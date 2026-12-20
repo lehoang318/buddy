@@ -2,7 +2,9 @@
 
 ## Chat Scenarios
 
-The platform-independent `ConversationEngine` (`src/common`) owns turn processing: URL fetching, web search, message assembly (`MessageBuilder`), streaming, and summarization. `ChatViewModel` collects its `ConversationEvent` flow and renders it; the engine's `processingLock` mutex serializes turns.
+The platform-independent `ConversationEngine` (`src/common`) owns turn processing: URL fetching, web search, message assembly, streaming, and summarization. `ChatViewModel` collects its `ConversationEvent` flow and renders it; the engine's `processingLock` mutex serializes turns.
+
+Diagrams **1–11** describe the legacy (non-agentic) prompt-plan pipeline unless noted. Agentic mode (the app default) uses the ADK runner/tool loop; see the agentic turn diagram (13) and clarifying-question flow (12). Diagram 14 covers removing an exchange.
 
 ### 1. Basic Chat (No Web Search, No URL)
 
@@ -81,7 +83,7 @@ sequenceDiagram
     Engine->>Engine: Append to summaries; mutex released
     Engine-->>ViewModel: Turn finished
     ViewModel->>ViewModel: saveCurrentSession() (auto-save)
-    ChatScreen-->>User: Display final response (with one "Searched" pill per query)
+    ChatScreen-->>User: Display final response (with query pills for planned searches, or a skipped pill when no search ran)
 ```
 
 See [web-search.md](./web-search.md) for the full query-plan parsing, fan-out, and merge details.
@@ -156,10 +158,11 @@ sequenceDiagram
 
     User->>ChatScreen: Select text/code file
     ChatScreen->>ViewModel: onFilePicked(fileUri)
-    ViewModel->>ViewModel: Validate extension and size (≤100KB), extract text
-    ViewModel-->>ViewModel: pending file (name + text)
+    ViewModel->>ViewModel: Validate extension and size (≤100KB)
+    ViewModel-->>ViewModel: pending file (Uri + name)
     User->>ChatScreen: Type message about file
     ChatScreen->>ViewModel: sendMessage()
+    ViewModel->>ViewModel: Extract UTF-8 text from file, save accepted message, then send
     ViewModel->>Engine: send(message, attachment)
     Engine->>MessageBuilder: build user message with file text appended
     Engine->>LLMClient: streamCompletionWithLogging(messages)
@@ -364,7 +367,7 @@ sequenceDiagram
         ViewModel->>ViewModel: Clear UI messages and pending attachments
     else Resume
         ViewModel->>Engine: restore(history, summaries)
-        ViewModel->>ViewModel: Restore UI messages (hydrated images, search flags)
+        ViewModel->>ViewModel: Restore UI messages (hydrated images, turnEvents / legacy search flags)
     end
     ViewModel->>ChatScreen: Fresh / restored UI
     ChatScreen-->>User: Clean, non-polluted chat
@@ -405,6 +408,88 @@ sequenceDiagram
 
 - The runner awaits tool execution inside the turn flow, so the turn is paused — not ended — and no resume protocol or second runner invocation is needed.
 - A blank answer (Skip) yields a sentinel to the model; cancelling the turn cancels the suspended tool.
+
+---
+
+### 13. Agentic Turn (Tools, Thoughts, Answer Reset)
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant ChatScreen
+    participant ViewModel
+    participant Engine as ConversationEngine
+    participant Runner as ADK Runner
+    participant Tools as web_search / fetch_url / ask_user
+    participant LLM as LlmClient
+
+    User->>ChatScreen: Send message
+    ChatScreen->>ViewModel: sendMessage()
+    ViewModel->>ViewModel: save accepted message (pre-turn)
+    ViewModel->>Engine: send(message, generationConfig)
+    Engine->>Engine: processingLock.withLock; pre-fetch URLs in message
+    Engine->>Engine: AgentTurn builds instruction (system message, output limit, summaries, fetched URLs, recent conversation, tool instructions)
+    Engine->>Runner: runAsync(user message + image, tools, generation config)
+    Runner->>LLM: streamEvents(messages, tools, config incl. temperature/top-p/top-k/max tokens/reasoning)
+    LLM-->>Runner: reasoning deltas / text deltas / tool calls
+    Runner-->>Engine: thoughts deltas / partial text
+    Engine-->>ViewModel: ThoughtsDelta / Token events
+    alt pre-tool prose emitted
+        Runner-->>Engine: function call
+        Engine-->>ViewModel: AnswerReset(retracted text) then ToolCallStarted
+    end
+    Engine->>Tools: execute tool call
+    alt web_search
+        Tools->>Tools: clamp queries (max 3), apply recency, fan out + merge
+        Tools-->>Engine: results + answer + queries
+        Engine-->>ViewModel: SearchQueriesPlanned / SearchFinished
+    else fetch_url
+        Tools->>Tools: fetch URL and extract text
+        Tools-->>Engine: url + content
+        Engine-->>ViewModel: UrlFetchStarted / UrlFetchFinished
+    else ask_user
+        Tools->>Tools: suspend on QuestionBridge
+        Engine-->>ViewModel: QuestionAsked
+        User->>ChatScreen: Answer or Skip
+        ChatScreen->>ViewModel: submitAnswer()
+        ViewModel->>Engine: answerPendingQuestion()
+        Engine->>Tools: bridge.send(answer)
+        Engine-->>ViewModel: ClarificationAnswered
+    end
+    Tools-->>Runner: function response
+    Runner->>LLM: next model step with tool result (enforces round cap / final-step callbacks)
+    LLM-->>Runner: final answer
+    Runner-->>Engine: final text
+    Engine->>Engine: updateSummaries (skip empty), emit Completed
+    Engine-->>ViewModel: Completed
+    ViewModel->>ViewModel: saveCurrentSession() (post-turn)
+    ChatScreen-->>User: Final answer with timeline (thoughts, query pills, Q&A)
+```
+
+### 14. Remove an Exchange
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant ChatScreen
+    participant ViewModel
+    participant Engine as ConversationEngine
+    participant SessionManager
+    participant ImageStore as SessionImageStore
+
+    User->>ChatScreen: Long-press question/response bubble padding
+    ChatScreen-->>User: Show "Remove exchange?" confirmation
+    User->>ChatScreen: Confirm
+    ChatScreen->>ViewModel: deleteTurn(turnId)
+    ViewModel->>Engine: removeTurn(turnId)
+    Engine->>Engine: remove history entries and matching summary (rebuild compressed sources)
+    Engine-->>ViewModel: updated summaries
+    ViewModel->>ViewModel: remove messages/thoughts/search pills/clarifying Q&A for turnId
+    ViewModel->>ImageStore: deleteRemovedImages(sessionId, removed, remaining)
+    ViewModel->>SessionManager: saveCurrentSessionLocked(allowEmpty = true) (empty shell if last pair removed)
+    SessionManager-->>ViewModel: hidden from History; deferred deletion when leaving/new chat/resume
+    ChatScreen-->>User: Updated conversation
+```
 
 ---
 

@@ -11,7 +11,7 @@ Buddy supports OpenAI-compatible LLM providers, giving you flexibility to choose
 | Provider | Base URL | Description | Privacy Protection | Status |
 |----------|----------|-------------|--------|--------|
 | **Fireworks AI** | `https://api.fireworks.ai/inference/v1` | Fast inference, open-source models | ✅ SOC 2<br>✅ DPA<br>✅ No Training (API) | ❌ Untested |
-| **Together AI** | `https://api.together.xyz/v1` | Research-focused, fast inference |  ✅ SOC 2 (Type II)<br>✅ DPA<br>✅ No Training (API) | ❌ Untested |
+| **Together AI** | `https://api.together.ai/v1` | Research-focused, fast inference |  ✅ SOC 2 (Type II)<br>✅ DPA<br>✅ No Training (API) | ❌ Untested |
 | **Ollama Cloud** | `https://ollama.com/v1/` | Privacy-focused, no data retention | ❌ SOC 2<br>❌ DPA<br>✅ No Training (API) | ✅ Tested |
 | **OpenRouter** | `https://openrouter.ai/api/v1` | 400+ models from 60+ providers | ❌ SOC 2<br>❓ DPA<br>❓ No Training (API) | ✅ Tested |
 | **SiliconFlow** | `https://api.siliconflow.com/v1` | High-performance model inference | ❌ SOC 2<br>❓ DPA<br>❓ No Training (API) | ✅ Tested |
@@ -20,11 +20,11 @@ Buddy also supports **custom OpenAI-compatible providers** via the Providers scr
 
 ### Architecture
 
-All LLM providers in Buddy use the **OpenAI-compatible API** format. This means:
+All LLM providers in Buddy use the **OpenAI-compatible API** format through the shared `OpenAIClient`:
 - Any provider with an OpenAI-compatible `/chat/completions` endpoint works out of the box
-- No provider-specific client code is required
+- Built-in providers use thin `OpenAIClient` subclasses only for provider-specific reasoning parameters and model filtering/display/multimodal detection; custom providers use the base client
 - Models are fetched dynamically from the provider's `/models` endpoint
-- Features like streaming, reasoning effort, and multimodal detection work uniformly across all providers
+- Streaming works across providers; reasoning parameters and multimodal detection are provider-aware and depend on what each provider's API exposes (custom providers receive no reasoning parameter)
 
 ---
 
@@ -55,7 +55,7 @@ Web search capabilities allow Buddy to access current, up-to-date information fr
 1. **Choose Provider**: Select from Exa, LinkUp, or Tavily
 2. **Get API Key**: Sign up with your chosen provider
 3. **Configure**: Enter API key in Buddy web search settings
-4. **Enable**: Toggle web search in the chat interface
+4. **Enable**: Toggle web search with the globe icon in the chat input bar
 
 ### Adding Custom LLM Providers
 
