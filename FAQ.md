@@ -23,6 +23,9 @@
     - [How do I copy a response or jump between messages?](#how-do-i-copy-a-response-or-jump-between-messages)
     - [What can I ask Buddy?](#what-can-i-ask-buddy)
     - [How do I use web search?](#how-do-i-use-web-search)
+    - [What is agentic mode?](#what-is-agentic-mode)
+    - [What are the reasoning levels and Deep research?](#what-are-the-reasoning-levels-and-deep-research)
+    - [What are Thoughts and clarifying questions?](#what-are-thoughts-and-clarifying-questions)
     - [Can I share files or images with Buddy?](#can-i-share-files-or-images-with-buddy)
     - [How do I preview HTML code?](#how-do-i-preview-html-code)
     - [How do I save a code block to a file?](#how-do-i-save-a-code-block-to-a-file)
@@ -68,7 +71,7 @@
   <summary>🚀 How do I set up Buddy for the first time?</summary>
 
 1. **Download and install** the Buddy APK on your Android phone (Android 10.0 or later)
-2. **Open the app** and grant necessary permissions (camera if you want to use photo features)
+2. **Open the app** — no runtime permission prompt is required; photo capture hands off to your device's camera app and file picking uses Android's file picker
 3. **Go to Providers** (tap the Buddy logo in the top bar)
 4. **Choose your AI provider** (like OpenAI, Anthropic, local models, etc.)
 5. **Enter your API key** (you'll need to get this from your chosen provider)
@@ -109,8 +112,9 @@ Each provider has different models with different strengths - some are better at
 #### What is a Web Search Provider?
 **Web Search** helps Buddy find current, up-to-date information from the internet. When you ask "What's the weather today?" or "What are the latest news?", Buddy uses a web search provider to find recent information:
 
-- **Tavily**: A popular web search API that gives fast, relevant results
-- **Other providers**: Some services offer web search capabilities
+- **Tavily**: Fast, reliable, AI-optimized results
+- **Exa**: Semantic search with content filtering
+- **LinkUp**: Agentic search with precise content retrieval
 
 Web search is separate from your AI provider - you need both working together for the best experience.
 </details>
@@ -187,7 +191,7 @@ Only if you turn it on. In **History**, enable the **Auto-delete** toggle to rem
 <details>
   <summary>📋 How do I copy a response or jump between messages?</summary>
 
-- **Copy**: every message has a small copy icon next to its timestamp; code blocks have their own per-block copy button.
+- **Copy**: every message with text content has a small copy icon next to its timestamp; code blocks have their own per-block copy button.
 - **Jump**: when the conversation is longer than the screen, previous/next arrows appear in the input bar — tap to hop between your messages (long-press to jump to the very first/last).
 </details>
 
@@ -210,13 +214,50 @@ You can ask Buddy almost anything! Here are some examples:
 <details>
   <summary>🌐 How do I use web search?</summary>
 
-1. **Enable web search** via the `+` button at the bottom-left of the input bar (web search toggle in the add dialog)
+1. **Enable web search** with the globe icon button at the bottom-left of the input bar, next to the `+` button (highlighted when on). The `+` menu only contains **Attach file** and **Take photo**
 2. Ask questions about current events, weather, or recent information
 3. Buddy will search the web and provide up-to-date answers
 
-Buddy decides per message whether a search is actually needed — casual messages ("hello", "thank you") skip the search entirely. For questions with multiple parts (e.g. "compare the price of X and Y"), Buddy may run up to 3 searches at once and combine the results. A pill under the response shows exactly what was searched.
+Buddy decides per message whether a search is actually needed — casual messages ("hello", "thank you") skip the search entirely. In legacy (non-agentic) mode, a multi-part question (e.g. "compare the price of X and Y") can fan out up to 3 searches at once. In agentic mode (default), the model calls the `web_search` tool directly: up to 2 search rounds per turn normally, or up to 5 rounds in Deep research, with at most 3 queries per round. Pills under the response show the planned queries; in legacy mode a skipped pill appears when Buddy decides no search is needed.
 
-**Note:** Web search requires a separate API key from Tavily or another provider.
+**Note:** Web search requires a separate API key from Tavily, Exa, or LinkUp.
+</details>
+
+### What is agentic mode?
+
+<details>
+  <summary>🤖 What is agentic mode?</summary>
+
+Agentic mode lets the model drive tools itself instead of using a fixed prompt plan. It is **enabled by default**. When on, the model can call `web_search`, `fetch_url`, and `ask_user` (clarifying questions) across a turn.
+
+- **Toggle on Android**: tap the Buddy logo in the top bar and select **Agentic mode** (a checkmark shows when it is on), or use the **Agentic mode** switch on the Parameters screen
+- **Toggle in the CLI**: use `/agent`
+- When off, Buddy uses legacy mode: web search runs through a separate query-plan call, and tools/clarifying questions/thoughts are unavailable
+</details>
+
+### What are the reasoning levels and Deep research?
+
+<details>
+  <summary>🧠 What are the reasoning levels and Deep research?</summary>
+
+The reasoning button sits at the right of the input bar next to Send. Tap it to cycle through the levels:
+
+- **Low** (`Counter0` icon): minimal reasoning effort, shown dimmed
+- **High** (`Counter1` icon): higher reasoning effort, shown highlighted
+- **Deep research** (`AllInclusive` icon): available only when **web search and agentic mode are both on**; it lets the model run up to 5 web-search rounds instead of the standard 2
+
+Toggling either web search or agentic mode off demotes Deep research back to High. Providers receive the same wire parameters for High and Deep research; only the search-round cap differs. Non-reasoning models simply ignore the reasoning parameter. In the CLI, use `/reasoning` to cycle levels (a short toast announces Deep research on Android).
+</details>
+
+### What are Thoughts and clarifying questions?
+
+<details>
+  <summary>💭 What are Thoughts and clarifying questions?</summary>
+
+Both appear in agentic mode:
+
+- **Thoughts**: the model's reasoning is shown in a collapsible **Thoughts** card on the assistant bubble instead of leaking into the answer. It streams as raw text while thinking, renders as Markdown once complete, is saved with the chat session, and can be copied. Non-reasoning models produce no thoughts.
+- **Clarifying questions**: when a request is ambiguous, the model can call `ask_user`. Buddy shows the question as an assistant bubble with up to 4 tappable suggested-answer pills plus a **Skip** row. You can tap a suggestion or type your own answer while the turn is paused. The answer is shown as a normal user bubble, and the model then continues in the same turn. Multiple clarifying questions can appear in one turn; skipping tells the model no answer was provided.
 </details>
 
 ### Can I share files or images with Buddy?
@@ -226,11 +267,11 @@ Buddy decides per message whether a search is actually needed — casual message
 
 Yes! Buddy supports:
 - **Images**: Take a photo or select from your gallery
-- **Text files**: .txt, .md, .log, .rst, .adoc, .AsciiDoc, .rtf
+- **Text files**: .txt, .md, .log, .rst, .adoc, .asciidoc, .rtf
 - **Code files**: .json, .xml, .html, .py, .js
 - **Web pages**: Paste any URL to analyze the content
 
-Just tap the `+` button at the bottom-left of the input bar and choose "Attach file" or "Take photo".
+Attachments are limited to 100KB for text files and one attachment per message. Just tap the `+` button at the bottom-left of the input bar and choose "Attach file" or "Take photo".
 </details>
 
 ### How do I preview HTML code?
@@ -292,6 +333,11 @@ Code blocks have a **download** button (shown once streaming finishes). Tapping 
 - **Top-k** (1-100): Limits how many different words Buddy considers
   - Low: Very focused responses
   - High: More variety in responses
+
+- **System Message**: custom instructions passed to the assistant in both legacy and agentic modes (saved when you leave the field or tap back)
+- **Agentic mode**: switch in the Parameters screen (also available from the Buddy logo menu)
+
+Temperature, Top-p, Top-k, and Max tokens are applied in both legacy and agentic modes.
 </details>
 
 ### How do I reset my settings?
@@ -299,7 +345,7 @@ Code blocks have a **download** button (shown once streaming finishes). Tapping 
 <details>
   <summary>🔄 How do I reset my settings?</summary>
 
-Go to Providers and manually clear the fields, or uninstall and reinstall the app.
+Open **Parameters** from the Buddy logo menu and tap the reset (refresh) icon in the top bar to restore Temperature, Top-p, and Top-k to defaults. Clear or edit the System Message field manually. To clear provider settings or API keys, use the Providers screen or uninstall and reinstall the app.
 </details>
 
 ## 🔧 Troubleshooting
@@ -351,8 +397,7 @@ Response times vary based on:
   <summary>📷 My images aren't being processed properly?</summary>
 
 Make sure:
-- You granted camera permissions
-- The image isn't too large (under 10MB recommended)
+- The camera app or file picker successfully returned an image
 - The image is clear and well-lit
 - You're using a model that supports images (multimodal)
 </details>
@@ -363,9 +408,10 @@ Make sure:
   <summary>🌐 Web search isn't working?</summary>
 
 Web search requires:
-- A separate web search API key (like Tavily)
+- A separate web search API key (Tavily, Exa, or LinkUp) configured in Providers
 - Internet connection
-- Web search enabled in the add dialog
+- Web search enabled via the globe icon in the input bar
+- In agentic mode, the model decides whether to call `web_search`; in legacy mode, Buddy runs a query-plan call first
 </details>
 
 ## 📱 App Features
@@ -375,9 +421,12 @@ Web search requires:
 <details>
   <summary>📱 What permissions does Buddy need?</summary>
 
-- **Camera**: For taking photos and analyzing images
-- **Storage**: For accessing files and saving attachments
-- **Internet**: For connecting to AI services and web search
+Buddy does **not** request `CAMERA` or storage permissions. Photo capture delegates to your device's camera app via a `FileProvider` URI, and file selection uses Android's Storage Access Framework (`OpenDocument`). Manifest declarations are:
+
+- **Internet**: For connecting to AI services, web search, and fetched URLs
+- **Foreground service (`FOREGROUND_SERVICE_CONNECTED_DEVICE`)**: Keeps in-flight URL fetching, web search, or response streaming running with an ongoing notification
+- **Notifications (`POST_NOTIFICATIONS`)**: Shows that ongoing foreground-service notification on Android 13+
+- **Network state (`CHANGE_NETWORK_STATE`)**: Declared for network-state handling/connectivity checks
 </details>
 
 ### Where are my conversations stored?
@@ -385,7 +434,7 @@ Web search requires:
 <details>
   <summary>💾 Where are my conversations stored?</summary>
 
-All conversations are stored locally on your device. Buddy doesn't send your data to external servers (except when connecting to your AI provider for responses).
+All conversations are stored locally on your device. Buddy sends messages to your chosen AI provider when generating responses, sends web search queries to your selected web search provider, and requests fetched URLs directly; no Buddy server stores your data.
 </details>
 
 ### Can I use Buddy without internet?
@@ -393,7 +442,7 @@ All conversations are stored locally on your device. Buddy doesn't send your dat
 <details>
   <summary>📶 Can I use Buddy without internet?</summary>
 
-You need internet to connect to AI providers, but once a conversation is loaded, you can view it offline. Web search always requires internet.
+A configured LLM provider and internet connection are required to send messages. Without a configured provider, the input/send controls are disabled (shown as "Offline mode") until you configure Providers. You can still view saved conversations offline in History. Web search always requires internet.
 </details>
 
 ## 🔒 Privacy & Security
@@ -403,7 +452,7 @@ You need internet to connect to AI providers, but once a conversation is loaded,
 <details>
   <summary>🔒 Is my data private?</summary>
 
-Yes! Your conversations are stored locally on your device. Buddy only sends your messages to the AI provider when you ask for responses, and doesn't store your data on external servers.
+Yes! Your conversations are stored locally on your device. Buddy only sends your messages to the AI provider when you ask for responses, sends web search queries to the selected web search provider, and fetches pasted URLs directly; it doesn't store your data on external servers.
 </details>
 
 ### What happens to my API keys?

@@ -161,4 +161,37 @@ class OpenAICompatibleModelTest {
 
         assertEquals(ReasoningEffort.DEEP, client.lastConfig?.reasoningEffort)
     }
+
+    @Test
+    fun usesGenerationConfigWhenRequestOmitsValues() = runBlocking {
+        val client = CapturingClient().apply {
+            scripted = listOf(LlmStreamEvent.TextDelta("hi"), LlmStreamEvent.Finished("stop"))
+        }
+        val model = OpenAICompatibleModel(
+            client = client,
+            name = "test-model",
+            generationConfig = LlmGenerationConfig(
+                temperature = 0.3f,
+                topP = 0.8f,
+                topK = 40,
+                maxTokens = 123,
+                reasoningEffort = ReasoningEffort.HIGH,
+                applyResponseLimitMultiplier = false
+            )
+        )
+        val bareRequest = LlmRequest(
+            contents = listOf(Content(role = AdkRole.USER, parts = listOf(Part(text = "hello")))),
+            config = GenerateContentConfig(systemInstruction = Content(parts = listOf(Part(text = "be nice"))))
+        )
+
+        model.generateContent(bareRequest, stream = true).toList()
+
+        val config = client.lastConfig
+        assertEquals(0.3f, config?.temperature)
+        assertEquals(0.8f, config?.topP)
+        assertEquals(40, config?.topK)
+        assertEquals(123, config?.maxTokens)
+        assertEquals(ReasoningEffort.HIGH, config?.reasoningEffort)
+        assertEquals(false, config?.applyResponseLimitMultiplier)
+    }
 }

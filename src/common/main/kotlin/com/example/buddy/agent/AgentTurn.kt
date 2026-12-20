@@ -7,6 +7,7 @@ import com.example.buddy.data.Summary
 import com.example.buddy.fetch.FetchedUrl
 import com.example.buddy.fetch.UrlFetcher
 import com.example.buddy.llm.LlmClient
+import com.example.buddy.llm.LlmGenerationConfig
 import com.example.buddy.llm.ReasoningEffort
 import com.example.buddy.search.WebSearch
 import com.google.adk.kt.agents.RunConfig
@@ -53,7 +54,8 @@ class AgentTurn(
     private val webSearchEnabled: Boolean,
     private val questionBridge: QuestionBridge = QuestionBridge(),
     private val reasoningEffort: ReasoningEffort? = null,
-    private val searchRoundCap: Int? = null
+    private val searchRoundCap: Int? = null,
+    private val generationConfig: LlmGenerationConfig = LlmGenerationConfig()
 ) {
 
     fun run(
@@ -94,10 +96,13 @@ class AgentTurn(
             else -> agentic.noToolsInstruction
         }
 
+        val effectiveSystemMessage = generationConfig.systemMessage?.takeIf { it.isNotBlank() }
+            ?: appConfig.llm.defaultSystemMessage
+        val effectiveMaxTokens = generationConfig.maxTokens ?: appConfig.llm.maxTokens
         val instruction = BuddyAgentFactory.buildInstruction(
             config = agentic,
-            systemMessage = appConfig.llm.defaultSystemMessage,
-            outputLimit = appConfig.llm.maxTokens,
+            systemMessage = effectiveSystemMessage,
+            outputLimit = effectiveMaxTokens,
             summariesContext = appConfig.summaries.formatSummariesContext(summaries),
             recentConversation = formatRecentConversation(history, appConfig.summaries.maxQaPairs),
             fetchedUrlsContext = formatFetchedUrls(fetchedUrls),
@@ -120,7 +125,12 @@ class AgentTurn(
             CallbackChoice.Continue(updated)
         }
 
-        val model = OpenAICompatibleModel(client, client.activeModel, reasoningEffort = reasoningEffort)
+        val model = OpenAICompatibleModel(
+            client = client,
+            name = client.activeModel,
+            reasoningEffort = reasoningEffort,
+            generationConfig = generationConfig
+        )
         val agent = BuddyAgentFactory.buildRootAgent(
             model = model,
             instruction = instruction,

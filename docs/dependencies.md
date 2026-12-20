@@ -28,6 +28,7 @@ This document provides a concise overview of the external libraries used in the 
 | `androidx.security:security-crypto` | Security | 1.0.0 | EncryptedSharedPreferences for API key storage |
 | `androidx.datastore:datastore-preferences` | Storage | 1.2.1 | Persistent app settings and saved sessions (non-sensitive) |
 | `androidx.work:work-runtime-ktx` | Background | 2.11.2 | Deferrable background tasks (connectivity checks) |
+| `com.google.adk:google-adk-kotlin-core-android` | Agent framework | 1.0.0 | Agentic turns, tool calling (`web_search`, `fetch_url`, `ask_user`), and the summarizer sub-agent |
 
 ## Desktop CLI (`src/cli`, module `:cli`)
 
@@ -35,12 +36,12 @@ This document provides a concise overview of the external libraries used in the 
 | :--- | :--- | :--- | :--- |
 | `org.jline:jline` | CLI | 3.25.1 | Raw terminal input for the standalone desktop CLI application |
 | `ch.qos.logback:logback-classic` | Logging | 1.5.18 | SLF4J backend for desktop logging (`DesktopLogger`) |
+| `com.google.adk:google-adk-kotlin-core-jvm` | Agent framework | 1.0.0 | Agentic turns, tool calling, and the summarizer sub-agent (JVM variant) |
 
 ## Test (`src/common/test`)
 
 | Library | Category | Version | Purpose |
 | :--- | :--- | :--- | :--- |
 | `junit` | Testing | 4.13.2 | Desktop-JVM unit tests (`:cli:test`) |
-| `androidx.test.ext:junit` | Testing | 1.3.0 | Android instrumented test extensions |
 
 **Note**: Versions are managed through the Gradle version catalog (`gradle/libs.versions.toml`), except Markwon, which is pinned directly in `android/build.gradle.kts`.

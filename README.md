@@ -14,6 +14,7 @@
         <li><strong>📸 Camera Analysis</strong>: Instantly process photos via camera capture for text, charts, or data</li>
         <li><strong>⚙️ Provider Selection</strong>: Choose your preferred LLM and Web Search providers</li>
         <li><strong>💬 Chat History</strong>: Conversations auto-save and resume, with tag filters and 30-day auto-delete</li>
+        <li><strong>🤖 Agentic Mode</strong>: Tools for web search, URL fetching, and clarifying questions, with collapsible thoughts and deep research</li>
         <li><strong>🧩 Rich Code Blocks</strong>: Copy, save to Downloads, or preview Markdown and HTML output</li>
       </ul>
     </td>
@@ -41,7 +42,7 @@
 2. Generate Web Search API Key from [Tavily](https://docs.tavily.com/welcome), [Exa](https://exa.ai/), or [LinkUp](https://www.linkup.so/)
 
 3. **Download the APK**
-  → [Download Latest Version](https://github.com/lehoang318/buddy/releases/tag/v0.7)
+  → [Download Latest Version](https://github.com/lehoang318/buddy/releases/tag/v0.8)
 
 4. **Install** on your Android phone (Android 10.0+ recommended, tested on Xperia 10 VII - Android 16).
 
@@ -70,7 +71,7 @@ Or build an executable distribution with:
 ./gradlew :cli:installDist
 ```
 
-The CLI first requires an LLM provider and model selection, then offers optional web-search provider setup before accepting chat messages. It supports `/help`, `/provider`, `/web`, `/attach <file path>`, `/exit`, and `/quit`; Ctrl+D and double Esc also exit.
+The CLI first requires an LLM provider and model selection, then offers optional web-search provider setup before accepting chat messages. It supports `/help`, `/provider`, `/web`, `/agent`, `/reasoning`, `/attach <file path>`, `/exit`, and `/quit`; Ctrl+D and double Esc also exit.
 
 The CLI reads these environment variables: `FIREWORKS_AI_API_KEY`, `OLLAMA_CLOUD_API_KEY`, `OPEN_ROUTER_API_KEY`, `SILICON_FLOW_API_KEY`, `TOGETHER_AI_API_KEY`, `EXA_API_KEY`, `LINKUP_API_KEY`, and `TAVILY_API_KEY`.
 

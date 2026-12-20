@@ -177,7 +177,8 @@ class ChatViewModel(
                     topP = settings.topP.takeIf { v -> v > 0f },
                     topK = settings.topK.takeIf { v -> v > 0 },
                     maxTokens = settings.maxTokens.takeIf { v -> v > 0 },
-                    reasoningEffort = it.generationConfig.reasoningEffort
+                    reasoningEffort = it.generationConfig.reasoningEffort,
+                    systemMessage = settings.systemMessage.takeIf { v -> v.isNotBlank() }
                 )
             )
         }

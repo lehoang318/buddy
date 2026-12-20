@@ -72,10 +72,15 @@ open class OpenAIClient internal constructor(
     ): JsonObject {
         val llmConfig = AppConfigProvider.current.llm
         val statedMaxTokens = config.maxTokens ?: llmConfig.maxTokens
+        val requestedMaxTokens = if (config.applyResponseLimitMultiplier) {
+            statedMaxTokens * llmConfig.responseLimitMultiplier
+        } else {
+            statedMaxTokens
+        }
         val hardMaxTokens = clampToContextWindow(
             messages = messages,
             model = model,
-            maxTokens = statedMaxTokens * llmConfig.responseLimitMultiplier,
+            maxTokens = requestedMaxTokens,
             minTokens = llmConfig.minResponseTokens
         )
         val apiMessages = messages.map { msg -> buildApiMessage(msg) }

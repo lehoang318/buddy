@@ -30,8 +30,12 @@ class ConversationEngineTurnTest {
 
     private class TestConfig(base: AppConfig, override val summaries: SummariesConfig) : AppConfig by base
 
-    private class RecordingClient(private val failOn: String? = null) : LlmClient {
+    private class RecordingClient(
+        private val failOn: String? = null,
+        private val emptySummary: Boolean = false
+    ) : LlmClient {
         val requests = mutableListOf<List<LlmMessage>>()
+        val configs = mutableListOf<LlmGenerationConfig>()
 
         override val defaultModel: String = "offline-model"
         override var activeModel: String = defaultModel
@@ -39,6 +43,7 @@ class ConversationEngineTurnTest {
 
         override fun streamCompletion(messages: List<LlmMessage>, model: String, config: LlmGenerationConfig): Flow<String> {
             requests += messages
+            configs += config
             val last = messages.lastOrNull()?.content.orEmpty()
             if (last.contains("Merge the summaries")) return flowOf("""{"points":[{"text":"merged","key":false}]}""")
             if (failOn != null && last.contains(failOn)) return flow { throw IllegalStateException("offline failure") }
@@ -53,11 +58,15 @@ class ConversationEngineTurnTest {
             RawSearchResponse(null, null)
 
         override suspend fun generateSummary(userQuestion: String, assistantResponse: String, model: String?, imageBase64: String?): Summary =
-            Summary(
-                question = userQuestion,
-                points = listOf(SummaryPoint("point $userQuestion", key = userQuestion == "q0")),
-                tags = if (userQuestion == "q0") listOf("Science") else listOf("World")
-            )
+            if (emptySummary) {
+                Summary(question = userQuestion, points = emptyList())
+            } else {
+                Summary(
+                    question = userQuestion,
+                    points = listOf(SummaryPoint("point $userQuestion", key = userQuestion == "q0")),
+                    tags = if (userQuestion == "q0") listOf("Science") else listOf("World")
+                )
+            }
 
         override suspend fun compressSummaries(summariesToCompress: List<Summary>, model: String?): Summary =
             Summary("Earlier conversation", listOf(SummaryPoint("merged")))
@@ -181,6 +190,39 @@ class ConversationEngineTurnTest {
         } finally {
             AppConfigProvider.current = original
         }
+    }
+
+    @Test
+    fun `legacy turn forwards generation settings and system message`() = runBlocking {
+        val client = RecordingClient()
+        val engine = ConversationEngine(client)
+
+        engine.send(
+            "q1",
+            imageBase64 = image,
+            generationConfig = LlmGenerationConfig(
+                temperature = 0.3f,
+                maxTokens = 77,
+                systemMessage = "Legacy custom system"
+            ),
+            correlationId = "turn-a"
+        ).toList()
+
+        val chatRequest = client.requests.first { request -> request.any { it.content == "q1" } }
+        val system = chatRequest.first { it.role == Role.SYSTEM }.content
+        assertTrue(system.contains("Legacy custom system"))
+        assertTrue(system.contains("may not exceed 77 tokens"))
+        assertTrue(client.configs.any { it.temperature == 0.3f && it.maxTokens == 77 })
+    }
+
+    @Test
+    fun `empty summary is skipped`() = runBlocking {
+        val engine = ConversationEngine(RecordingClient(emptySummary = true))
+
+        val events = engine.send("q1", imageBase64 = image, correlationId = "turn-a").toList()
+
+        assertTrue(events.last() is ConversationEvent.Completed)
+        assertTrue(engine.summaries.value.isEmpty())
     }
 
     @Test

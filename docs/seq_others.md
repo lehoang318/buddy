@@ -339,6 +339,7 @@ sequenceDiagram
     participant HistoryScreen
     participant SessionRepository
     participant ProvidersScreen
+    participant ParametersScreen
     participant EventsScreen
     participant AboutScreen
 
@@ -354,6 +355,17 @@ sequenceDiagram
 
     User->>ProvidersScreen: Tap back button
     ProvidersScreen->>MainActivity: Return to chat
+    MainActivity->>ChatScreen: Resume chat screen
+
+    User->>MainActivity: Tap Buddy logo again
+    MainActivity->>MainActivity: Show menu dropdown
+
+    User->>MainActivity: Select Parameters
+    MainActivity->>ParametersScreen: Navigate to parameters
+    ParametersScreen-->>User: Show sliders, System Message, Agentic mode switch, reset
+
+    User->>ParametersScreen: Tap back button
+    ParametersScreen->>MainActivity: Save parameters and return to chat
     MainActivity->>ChatScreen: Resume chat screen
 
     User->>MainActivity: Tap Buddy logo again
@@ -391,6 +403,8 @@ sequenceDiagram
     AboutScreen->>MainActivity: Return to chat
     MainActivity->>ChatScreen: Resume chat screen
 ```
+
+- The Buddy logo menu also exposes **New Chat** and **Agentic mode** (a checkmark shows when enabled); toggling Agentic mode persists immediately and is mirrored by the Parameters screen switch.
 
 ### 11. Providers - Model Refresh
 
@@ -444,12 +458,12 @@ sequenceDiagram
     ViewModel->>ViewModel: saveCurrentSession() (save the outgoing chat first)
     ViewModel->>SessionRepository: addSession(current)
     ViewModel->>Engine: restore(history, summaries)
-    ViewModel->>ViewModel: Hydrate UI messages (images from SessionImageStore, search flags)
+    ViewModel->>ViewModel: Hydrate UI messages (images from SessionImageStore, turnEvents timelines, legacy flags, turn IDs)
     ViewModel->>HistoryScreen: onBack()
     HistoryScreen-->>User: Show restored conversation
 ```
 
-- The most recent session is restored automatically at app startup; **New Chat** saves the outgoing chat before clearing.
+- The most recent session is restored automatically at app startup; **New Chat** saves the outgoing chat before clearing. Resume also restores each turn's persisted `turnEvents` timeline (thoughts, query pills, clarifying Q&A) or reconstructs it from legacy flags, plus turn IDs that tie messages to summaries.
 - Bulk delete and the 30-day auto-delete purge follow the flows documented in [sessions.md](./sessions.md).
 
 ---
